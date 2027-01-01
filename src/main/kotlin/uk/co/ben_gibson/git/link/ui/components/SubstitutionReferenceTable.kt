@@ -21,6 +21,11 @@ private val references = listOf(
         "master"
     ),
     SubstitutionReference(
+        "{object}",
+        "The type of the selection, 'blob' for a file or 'tree' for a directory.",
+        "blob"
+    ),
+    SubstitutionReference(
         "{file:name}",
         "The selected file name.",
         "NotificationDispatcher.java"
@@ -41,9 +46,24 @@ private val references = listOf(
         "30"
     ),
     SubstitutionReference(
+        "{line-block:start}",
+        "Starts a section that is stripped when no lines are selected.",
+        "{line-block:start}#L{line:start}{line-block:end}"
+    ),
+    SubstitutionReference(
+        "{line-block:end}",
+        "Ends a section that is stripped when no lines are selected.",
+        "{line-block:start}#L{line:start}{line-block:end}"
+    ),
+    SubstitutionReference(
         "{remote:url}",
         "The full remote url.",
         "https://example.com/ben-gibson/super-project"
+    ),
+    SubstitutionReference(
+        "{remote:url:protocol}",
+        "The remote url protocol.",
+        "https"
     ),
     SubstitutionReference(
         "{remote:url:host}",

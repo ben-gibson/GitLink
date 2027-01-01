@@ -56,6 +56,9 @@ class DomainRegistrySettings : BoundConfigurable(message("settings.domain-regist
             .connect(disposable!!)
             .subscribe(PlatformRepository.ChangeListener.TOPIC, PlatformRepository.ChangeListener { refreshPlatforms() })
 
+        row {
+            text(message("settings.domain-registry.description"))
+        }
         row(message("settings.domain-registry.field.platform.label")) {
             comboBox(
                 platformComboBoxModel,

@@ -14,6 +14,7 @@ import com.intellij.ui.dsl.builder.panel
 import com.intellij.ui.dsl.builder.whenItemSelectedFromUi
 import com.intellij.ui.table.TableView
 import com.intellij.util.ui.ColumnInfo
+import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.ListTableModel
 import uk.co.ben_gibson.git.link.GitLinkBundle
 import javax.swing.ListSelectionModel.SINGLE_SELECTION
@@ -49,6 +50,9 @@ class CustomPlatformSettingsConfigurable : BoundConfigurable(message("settings.c
         .createPanel()
 
     override fun createPanel() = panel {
+        row {
+            text(message("settings.custom-platform.description"))
+        }
         row {
             cell(tableContainer)
                 .align(Align.FILL)
@@ -163,7 +167,6 @@ private class CustomPlatformDialog(existing: CustomPlatform? = null) : DialogWra
             ?.let { message("settings.custom-platform.dialog.title.edit") }
             ?: message("settings.custom-platform.dialog.title.add")
         setOKButtonText(existing?.let { message("actions.update") } ?: message("actions.add"))
-        setSize(700, 700)
 
         // Fill the templates before the panel binds, so the fields open populated rather than empty. An
         // existing platform keeps its own, while a new one is seeded from the preset selected below.
@@ -239,6 +242,8 @@ private class CustomPlatformDialog(existing: CustomPlatform? = null) : DialogWra
             scrollCell(substitutionReferenceTable)
                 .align(Align.FILL)
         }.resizableRow()
+    }.apply {
+        preferredSize = JBUI.size(1000, 650)
     }
 
     private fun applyPreset(preset: TemplatedPlatform) {
