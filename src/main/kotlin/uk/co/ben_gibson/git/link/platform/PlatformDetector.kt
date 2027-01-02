@@ -6,26 +6,21 @@ import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.guessProjectDir
-import com.intellij.openapi.vfs.VirtualFile
 import git4idea.repo.GitRepository
 import git4idea.repo.GitRepositoryManager
+import kotlinx.coroutines.CompletableDeferred
 import uk.co.ben_gibson.git.link.git.domain
 import uk.co.ben_gibson.git.link.git.locateRemote
 import uk.co.ben_gibson.git.link.settings.ProjectSettings
 
 @Service(Service.Level.PROJECT)
 class PlatformDetector(val project: Project) {
-    fun detect(consumer: (Platform?) -> Unit) {
-        val projectDirectory = project.guessProjectDir()
-        if (projectDirectory == null) {
-           consumer.invoke(null)
-           return
-        }
-
-        getRepositoryForFile(projectDirectory) { repository -> getPlatformForRepository(repository).let(consumer) }
-    }
-
-    private fun getPlatformForRepository(repository: GitRepository): Platform? {
+    /**
+     * The platform hosting the project's repository, or null if it isn't one we recognise. The IDE may still be
+     * mapping repositories when a project opens, so this suspends until there is one.
+     */
+    suspend fun detect(): Platform? {
+        val repository = awaitRepository() ?: return null
         val settings = project.service<ProjectSettings>()
 
         val remote = repository.locateRemote(settings.remote) ?: return null
@@ -33,23 +28,26 @@ class PlatformDetector(val project: Project) {
         return remote.domain?.let { service<PlatformRepository>().getByDomain(it) }
     }
 
-    private fun getRepositoryForFile(projectDirectory: VirtualFile, consumer: (GitRepository) -> Unit) {
-        val gitRepositoryManager = GitRepositoryManager.getInstance(project)
-        val repository = gitRepositoryManager.getRepositoryForFile(projectDirectory)
-        if (repository != null) {
-            consumer.invoke(repository)
-            return
-        }
+    private suspend fun awaitRepository(): GitRepository? {
+        val projectDirectory = project.guessProjectDir() ?: return null
+        val repositories = GitRepositoryManager.getInstance(project)
 
-        val busConnection = project.messageBus.connect()
-        busConnection
-            .subscribe(
+        val repository = CompletableDeferred<GitRepository>()
+        val connection = project.messageBus.connect()
+
+        try {
+            // Subscribe before looking, so a repository mapped in between isn't missed.
+            connection.subscribe(
                 VcsRepositoryManager.VCS_REPOSITORY_MAPPING_UPDATED,
                 VcsRepositoryMappingListener {
-                    busConnection.disconnect()
-                    gitRepositoryManager.getRepositoryForFile(projectDirectory)?.let(consumer)
+                    repositories.getRepositoryForFile(projectDirectory)?.let { repository.complete(it) }
                 }
             )
-    }
+            repositories.getRepositoryForFile(projectDirectory)?.let { repository.complete(it) }
 
+            return repository.await()
+        } finally {
+            connection.disconnect()
+        }
+    }
 }

@@ -28,22 +28,22 @@ class ApplicationStartupListener : ProjectActivity {
         service<Notifier>().send(Notification.welcome(version ?: "Unknown"), project)
     }
 
-    private fun detectPlatform(project: Project) {
+    private suspend fun detectPlatform(project: Project) {
         val projectSettings = project.service<ProjectSettings>()
 
         if (projectSettings.platformId != null) {
             return
         }
 
-        project.service<PlatformDetector>().detect { platform ->
-            if (platform == null) {
-                service<Notifier>().send(Notification.couldNotDetectPlatform(), project)
-                return@detect
-            }
+        val platform = project.service<PlatformDetector>().detect()
 
-            service<Notifier>().send(Notification.platformAutoDetected(platform), project)
-
-            projectSettings.platformId = platform.id.toString()
+        if (platform == null) {
+            service<Notifier>().send(Notification.couldNotDetectPlatform(), project)
+            return
         }
+
+        service<Notifier>().send(Notification.platformAutoDetected(platform), project)
+
+        projectSettings.platformId = platform.id.toString()
     }
 }
