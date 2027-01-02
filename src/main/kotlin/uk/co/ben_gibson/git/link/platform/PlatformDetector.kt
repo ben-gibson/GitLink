@@ -6,6 +6,7 @@ import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.project.guessProjectDir
+import com.intellij.openapi.vfs.VirtualFile
 import git4idea.repo.GitRepository
 import git4idea.repo.GitRepositoryManager
 import kotlinx.coroutines.CompletableDeferred
@@ -15,9 +16,11 @@ import uk.co.ben_gibson.git.link.settings.ProjectSettings
 
 @Service(Service.Level.PROJECT)
 class PlatformDetector(val project: Project) {
+
     /**
      * The platform hosting the project's repository, or null if it isn't one we recognise. The IDE may still be
-     * mapping repositories when a project opens, so this suspends until there is one.
+     * mapping repositories when a project opens, so this suspends until there is one with a remote. A local-only
+     * repository has no platform to detect, so it's never reported as unrecognised.
      */
     suspend fun detect(): Platform? {
         val repository = awaitRepository() ?: return null
@@ -40,14 +43,18 @@ class PlatformDetector(val project: Project) {
             connection.subscribe(
                 VcsRepositoryManager.VCS_REPOSITORY_MAPPING_UPDATED,
                 VcsRepositoryMappingListener {
-                    repositories.getRepositoryForFile(projectDirectory)?.let { repository.complete(it) }
+                    getRepositoryWithRemote(repositories, projectDirectory)?.let { repository.complete(it) }
                 }
             )
-            repositories.getRepositoryForFile(projectDirectory)?.let { repository.complete(it) }
+            getRepositoryWithRemote(repositories, projectDirectory)?.let { repository.complete(it) }
 
             return repository.await()
         } finally {
             connection.disconnect()
         }
     }
+
+    private fun getRepositoryWithRemote(repositories: GitRepositoryManager, projectDirectory: VirtualFile) =
+        repositories.getRepositoryForFile(projectDirectory)
+            ?.takeIf { it.remotes.isNotEmpty() }
 }
