@@ -15,6 +15,7 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.yield
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -65,6 +66,26 @@ class PlatformDetectorTest {
 
                 // An update that doesn't map the project's repository shouldn't end the wait
                 publishMappingUpdate()
+                yield()
+                assertThat(platform.isCompleted).isFalse()
+
+                mapRepository(repository("origin" to "git@github.com:user/repo.git"))
+                publishMappingUpdate()
+                assertThat(platform.await()).isEqualTo(GitHub())
+            }
+        }
+    }
+
+    @Test
+    fun `should ignore repository with no remotes`() {
+        runBlocking {
+            withTimeout(10.seconds) {
+                // Undispatched, so it has subscribed and suspended by the time a mapping is published
+                val platform = async(start = CoroutineStart.UNDISPATCHED) { subject.detect() }
+
+                mapRepository(repository())
+                publishMappingUpdate()
+                yield()
                 assertThat(platform.isCompleted).isFalse()
 
                 mapRepository(repository("origin" to "git@github.com:user/repo.git"))
