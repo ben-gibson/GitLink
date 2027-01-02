@@ -93,7 +93,8 @@ class RemoteTest {
             "https://git.company.com/user/repo.git, git.company.com",
             "ssh://git@custom.host:7999/repo.git, custom.host",
             "git@ssh.bitbucket.org:user/repo.git, bitbucket.org",
-            "git@ssh.dev.azure.com:v3/org/project/repo, dev.azure.com"
+            "git@ssh.dev.azure.com:v3/org/project/repo, dev.azure.com",
+            "org@vs-ssh.visualstudio.com:v3/org/project/repo, dev.azure.com"
         )
         fun `should extract domain`(gitUrl: String, expectedDomain: String) {
             // Given
@@ -234,6 +235,16 @@ class RemoteTest {
                 "ssh://git@ssh.dev.azure.com:22/v3/ben-gibson/test/test",
                 "http://dev.azure.com/ben-gibson/test/test",
                 "Azure DevOps SSH URL with protocol should use the web host and drop the API version"
+            ),
+            Arguments.of(
+                "ben-gibson@vs-ssh.visualstudio.com:v3/ben-gibson/test/test",
+                "http://dev.azure.com/ben-gibson/test/test",
+                "Legacy Azure DevOps SSH URL should use the web host and drop the API version"
+            ),
+            Arguments.of(
+                "ssh://ben-gibson@vs-ssh.visualstudio.com:22/v3/ben-gibson/test/test",
+                "http://dev.azure.com/ben-gibson/test/test",
+                "Legacy Azure DevOps SSH URL with protocol should use the web host and drop the API version"
             ),
             Arguments.of(
                 "git@ssh.bitbucket.org:foo/bar.git",

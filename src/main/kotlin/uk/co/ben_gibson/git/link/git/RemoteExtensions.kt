@@ -48,7 +48,8 @@ val GitRemote.httpUrl: URL?
 // for the web host.
 private fun URL.withWebHost(): URL = when (host.toString()) {
     "ssh.bitbucket.org" -> withHost(Host("bitbucket.org"))
-    "ssh.dev.azure.com" -> withHost(Host("dev.azure.com"))
+    // vs-ssh.visualstudio.com is the older Azure DevOps SSH host, which existing remotes may still use.
+    "ssh.dev.azure.com", "vs-ssh.visualstudio.com" -> withHost(Host("dev.azure.com"))
         .withPath(Path(path.toString().removePrefix("v3/")))
     else -> this
 }

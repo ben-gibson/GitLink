@@ -7,6 +7,7 @@
 - Document every available substitution in the custom platform dialog.
 - Open the custom platform dialog at a size that fits its URL templates.
 - Explain when to use the domain registry and custom platforms in their settings.
+- Support Azure DevOps remotes on `vs-ssh.visualstudio.com`.
 
 ## 5.0.2 - 2026-10-30
 
