@@ -49,6 +49,22 @@ class PlatformRepository {
     }
 
     /**
+     * Skips any domain whose platform no longer exists, e.g. a custom platform that has since been removed.
+     */
+    fun getRegisteredDomains(): Set<RegisteredDomain> = service<ApplicationSettings>()
+        .registeredDomains
+        .flatMap { (id, domains) ->
+            getById(id)?.let { platform -> domains.map { RegisteredDomain(it, platform) } } ?: listOf()
+        }
+        .toSet()
+
+    fun saveRegisteredDomains(registeredDomains: Set<RegisteredDomain>) {
+        service<ApplicationSettings>().registeredDomains = registeredDomains
+            .groupBy({ it.platform.id.toString() }, { it.domain })
+            .mapValues { (_, domains) -> domains.toSet() }
+    }
+
+    /**
      * The platform serving a domain, e.g. github.com, searched for in the order:
      *
      * 1. A user registered domain against a platform, which is an explicit choice and so beats

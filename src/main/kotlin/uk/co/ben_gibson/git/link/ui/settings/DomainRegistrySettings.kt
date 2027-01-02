@@ -17,37 +17,29 @@ import com.intellij.util.ui.ColumnInfo
 import com.intellij.util.ui.ListTableModel
 import uk.co.ben_gibson.git.link.GitLinkBundle
 import uk.co.ben_gibson.git.link.GitLinkBundle.message
-import uk.co.ben_gibson.git.link.platform.Platform
 import uk.co.ben_gibson.git.link.platform.PlatformRepository
-import uk.co.ben_gibson.git.link.settings.ApplicationSettings
+import uk.co.ben_gibson.git.link.platform.RegisteredDomain
 import uk.co.ben_gibson.git.link.ui.components.PlatformCellRenderer
+import uk.co.ben_gibson.git.link.ui.validation.available
 import uk.co.ben_gibson.git.link.ui.validation.domain
-import uk.co.ben_gibson.git.link.ui.validation.exists
 import uk.co.ben_gibson.git.link.ui.validation.notBlank
-import java.awt.event.ItemEvent
 import javax.swing.ListSelectionModel
 
 class DomainRegistrySettings : BoundConfigurable(message("settings.domain-registry.group.title")) {
-    private val settings = service<ApplicationSettings>()
     private val platforms = service<PlatformRepository>()
-    private var domainRegistry = settings.registeredDomains
+    private var registeredDomains = platforms.getRegisteredDomains()
+    private val tableModel = createTableModel()
 
-    private val platformComboBoxModel = CollectionComboBoxModel(platforms.getAll().toList())
-
-    private val domainsTableModel = createDomainsTableModel()
-
-    private val domainsTable = TableView(domainsTableModel).apply {
+    private val table = TableView(tableModel).apply {
         setShowColumns(true)
         setSelectionMode(ListSelectionModel.SINGLE_SELECTION)
         emptyText.text = message("settings.domain-registry.table.empty")
     }
 
-    private val domainsTableContainer = ToolbarDecorator.createDecorator(domainsTable)
+    private val tableContainer = ToolbarDecorator.createDecorator(table)
         .setAddAction { addDomain() }
         .setEditAction { editDomain() }
         .setRemoveAction { removeDomain() }
-        .setEditActionUpdater { canModifyDomain() }
-        .setRemoveActionUpdater { canModifyDomain() }
         .createPanel()
 
     override fun createPanel() = panel {
@@ -59,23 +51,8 @@ class DomainRegistrySettings : BoundConfigurable(message("settings.domain-regist
         row {
             text(message("settings.domain-registry.description"))
         }
-        row(message("settings.domain-registry.field.platform.label")) {
-            comboBox(
-                platformComboBoxModel,
-                PlatformCellRenderer()
-            )
-                .bindItem({ platforms.getAll().first() }, { })
-                .gap(RightGap.SMALL)
-                .component.addItemListener {
-                if (it.stateChange == ItemEvent.SELECTED) {
-                    val selectedPlatform = it.itemSelectable.selectedObjects.first() as Platform
-                    refreshDomainsTable(selectedPlatform)
-                }
-            }
-            contextHelp(message("settings.domain-registry.field.platform.help"))
-        }
         row {
-            cell(domainsTableContainer)
+            cell(tableContainer)
                 .align(Align.FILL)
         }.resizableRow()
         row {
@@ -83,101 +60,93 @@ class DomainRegistrySettings : BoundConfigurable(message("settings.domain-regist
         }
     }
 
-    private fun canModifyDomain() : Boolean {
-        val platform = platformComboBoxModel.selectedItem as Platform? ?: return false
+    private fun createTableModel(): ListTableModel<RegisteredDomain> = ListTableModel(
+        createColumn(message("settings.domain-registry.table.column.domain")) { it.domain },
+        createColumn(message("settings.domain-registry.table.column.platform")) { it.platform.name },
+    )
 
-        return !platform.domains.map { it.toString() }.contains(domainsTable.selectedObject)
-    }
+    private fun createColumn(name: String, formatter: (RegisteredDomain) -> String) =
+        object : ColumnInfo<RegisteredDomain, String>(name) {
+            override fun valueOf(item: RegisteredDomain) = formatter(item)
+        }
 
     private fun addDomain() {
-        val platform = platformComboBoxModel.selected ?: return
-        val dialog = RegisterDomainDialog(domainsRegistry = domainRegistry, platforms = platforms)
+        val dialog = RegisterDomainDialog(registeredDomains)
 
         if (dialog.showAndGet()) {
-            val domains = domainRegistry.getOrDefault(platform.id.toString(), setOf())
-            domainRegistry = domainRegistry.plus(Pair(platform.id.toString(), domains.plus(dialog.domain)))
-            refreshDomainsTable(platform)
+            registeredDomains = registeredDomains.plus(dialog.registeredDomain)
+            refreshTable()
+        }
+    }
+
+    private fun editDomain() {
+        val existing = table.selectedObject ?: return
+        val dialog = RegisterDomainDialog(registeredDomains, existing)
+
+        if (dialog.showAndGet()) {
+            registeredDomains = registeredDomains.minus(existing).plus(dialog.registeredDomain)
+            refreshTable()
         }
     }
 
     private fun removeDomain() {
-        val platform = platformComboBoxModel.selected ?: return
-        val remove = domainsTable.selectedObject ?: return
+        val existing = table.selectedObject ?: return
 
-        val domains = domainRegistry.getOrDefault(platform.id.toString(), setOf())
-
-        domainRegistry = domainRegistry.plus(Pair(platform.id.toString(), domains.minus(remove)))
-
-        refreshDomainsTable(platform)
+        registeredDomains = registeredDomains.minus(existing)
+        refreshTable()
     }
 
-    private fun editDomain() {
-        val platform = platformComboBoxModel.selected ?: return
-        val domain = domainsTable.selectedObject ?: return
-
-        val dialog = RegisterDomainDialog(domain, domainRegistry, platforms)
-
-        if (dialog.showAndGet()) {
-            val existingUrls = domainRegistry.getOrDefault(platform.id.toString(), setOf())
-
-            domainRegistry = domainRegistry.plus(Pair(platform.id.toString(), existingUrls.minus(domain).plus(dialog.domain)))
-
-            refreshDomainsTable(platform)
-        }
+    private fun refreshTable() {
+        tableModel.items = registeredDomains.sortedBy { it.domain }
     }
 
-    private fun refreshDomainsTable(platform: Platform) {
-        domainsTableModel.items = platform.domains.map { it.toString() }.toList() + domainRegistry.getOrDefault(platform.id.toString(), setOf())
+    // A custom platform may have been renamed or removed while it still had domains registered against it.
+    private fun refreshPlatforms() {
+        registeredDomains = registeredDomains
+            .mapNotNull { registered -> platforms.getById(registered.platform.id)?.let { registered.copy(platform = it) } }
+            .toSet()
+        refreshTable()
     }
-
-    private fun createDomainsTableModel() = ListTableModel<String>(
-        object : ColumnInfo<String, String>(message("settings.domain-registry.table.column.domain")) {
-            override fun valueOf(domain: String): String {
-                return domain
-            }
-        }
-    )
 
     override fun reset() {
         super.reset()
 
-        domainRegistry = settings.registeredDomains
-
-        val platform = platformComboBoxModel.selected ?: return
-
-        refreshDomainsTable(platform)
+        registeredDomains = platforms.getRegisteredDomains()
+        refreshTable()
     }
 
     override fun isModified() : Boolean {
-        return super.isModified() || domainRegistry != settings.registeredDomains
+        return super.isModified() || registeredDomains != platforms.getRegisteredDomains()
     }
 
     override fun apply() {
         super.apply()
 
-        settings.registeredDomains = domainRegistry
-    }
-
-    private fun refreshPlatforms() {
-        val current = platformComboBoxModel.selectedItem as? Platform
-
-        platformComboBoxModel.removeAll()
-        platformComboBoxModel.add(platforms.getAll().toList())
-        platformComboBoxModel.selectedItem = current?.let { platforms.getById(it.id) }
+        platforms.saveRegisteredDomains(registeredDomains)
     }
 }
 
-class RegisterDomainDialog(
-    var domain: String = "",
-    private val domainsRegistry: Map<String, Set<String>>,
-    private val platforms: PlatformRepository
+private class RegisterDomainDialog(
+    registeredDomains: Set<RegisteredDomain>,
+    existing: RegisteredDomain? = null
 ) : DialogWrapper(false) {
-    init {
-        val isNew = domain.isEmpty()
+    private val platforms = service<PlatformRepository>().getAll()
+    private var domain = existing?.domain ?: ""
+    // Left empty for a new domain, so that a platform has to be chosen rather than defaulting to the wrong one.
+    private var platform = existing?.platform
 
-        title = message(if (isNew) "settings.domain-registry.dialog.title.register" else "settings.domain-registry.dialog.title.edit")
-        setOKButtonText(if (isNew) message("actions.register") else message("actions.update"))
-        setSize(600, 100)
+    // The domain being edited is left out, otherwise changing only its platform would be rejected as a duplicate.
+    private val unavailableDomains = registeredDomains.minus(setOfNotNull(existing)) +
+        platforms.flatMap { platform -> platform.domains.map { RegisteredDomain(it.toString(), platform) } }
+
+    val registeredDomain get() = RegisteredDomain(domain, requireNotNull(platform) { "A platform must be selected" })
+
+    init {
+        title = existing
+            ?.let { message("settings.domain-registry.dialog.title.edit") }
+            ?: message("settings.domain-registry.dialog.title.register")
+        setOKButtonText(existing?.let { message("actions.update") } ?: message("actions.register"))
+        setSize(600, 150)
         init()
     }
 
@@ -185,17 +154,19 @@ class RegisterDomainDialog(
         row(message("settings.domain-registry.dialog.field.domain.label")) {
             textField()
                 .bindText(::domain)
-                .validationOnApply {
-                    notBlank(it.text) ?:
-                    domain(it.text) ?:
-                    exists(it.text, platforms.getAll().flatMap { platform -> platform.domains.map { domain -> domain.toString() } } ) ?:
-                    exists(it.text, domainsRegistry.values.flatten())
-                }
+                .validationOnApply { notBlank(it.text) ?: domain(it.text) ?: available(it.text, unavailableDomains) }
                 .align(AlignX.FILL)
                 .resizableColumn()
                 .applyToComponent { emptyText.text = message("settings.domain-registry.dialog.field.domain.placeholder") }
                 .gap(RightGap.SMALL)
             contextHelp(message("settings.domain-registry.dialog.field.domain.help"))
+        }
+        row(message("settings.domain-registry.dialog.field.platform.label")) {
+            comboBox(CollectionComboBoxModel(platforms.sortedBy { it.name }, platform), PlatformCellRenderer())
+                .bindItem(::platform)
+                .validationOnApply { if (it.selectedItem == null) error(message("validation.required")) else null }
+                .gap(RightGap.SMALL)
+            contextHelp(message("settings.domain-registry.dialog.field.platform.help"))
         }
     }
 }
