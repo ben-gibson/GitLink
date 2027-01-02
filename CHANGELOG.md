@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+## 5.1.0 - 2027-01-02
+
 - Document every available substitution in the custom platform dialog.
 - Open the custom platform dialog at a size that fits its URL templates.
 - Explain when to use the domain registry and custom platforms in their settings.
