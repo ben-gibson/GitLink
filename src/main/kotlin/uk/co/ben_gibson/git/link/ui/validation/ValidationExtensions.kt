@@ -6,6 +6,7 @@ import uk.co.ben_gibson.git.link.GitLinkBundle.message
 import uk.co.ben_gibson.git.link.git.Commit
 import uk.co.ben_gibson.git.link.git.File
 import uk.co.ben_gibson.git.link.git.LineSelection
+import uk.co.ben_gibson.git.link.platform.RegisteredDomain
 import uk.co.ben_gibson.git.link.url.*
 import uk.co.ben_gibson.git.link.url.factory.TemplatedUrlFactory
 import uk.co.ben_gibson.git.link.url.template.UrlTemplates
@@ -36,13 +37,9 @@ fun ValidationInfoBuilder.alphaNumeric(value: String): ValidationInfo? {
     return if (!value.matches("[\\w\\s]+".toRegex())) error(message("validation.alpha-numeric")) else null
 }
 
-fun ValidationInfoBuilder.exists(value: String, existing: Collection<String>): ValidationInfo? {
-    if (value.isEmpty()) {
-        return null
-    }
-
-    return if (existing.contains(value)) return error(message("validation.exists")) else null
-}
+fun ValidationInfoBuilder.available(domain: String, unavailable: Collection<RegisteredDomain>): ValidationInfo? = unavailable
+    .firstOrNull { it.domain.equals(domain, ignoreCase = true) }
+    ?.let { error(message("validation.domain-in-use", it.platform.name)) }
 
 fun ValidationInfoBuilder.length(value: String, min: Int, max: Int): ValidationInfo? {
     if (value.isEmpty()) {

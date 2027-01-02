@@ -163,4 +163,46 @@ class PlatformRepositoryTest {
             Disposer.dispose(disposable)
         }
     }
+
+    @Test
+    fun `should list registered domains with their platform`() {
+        settings.registeredDomains = mapOf(
+            GitLab().id.toString() to setOf("git.example.com", "code.example.com"),
+            Gitea().id.toString() to setOf("tea.example.com")
+        )
+
+        assertThat(subject.getRegisteredDomains()).containsExactlyInAnyOrder(
+            RegisteredDomain("git.example.com", GitLab()),
+            RegisteredDomain("code.example.com", GitLab()),
+            RegisteredDomain("tea.example.com", Gitea())
+        )
+    }
+
+    @Test
+    fun `should not list a registered domain whose platform no longer exists`() {
+        settings.registeredDomains = mapOf(
+            customPlatform.id.toString() to setOf("removed.example.com"),
+            GitLab().id.toString() to setOf("git.example.com")
+        )
+
+        assertThat(subject.getRegisteredDomains()).containsExactly(RegisteredDomain("git.example.com", GitLab()))
+    }
+
+    @Test
+    fun `should save registered domains against their platform`() {
+        subject.saveRegisteredDomains(
+            setOf(
+                RegisteredDomain("git.example.com", GitLab()),
+                RegisteredDomain("tea.example.com", Gitea()),
+                RegisteredDomain("code.example.com", GitLab())
+            )
+        )
+
+        assertThat(settings.registeredDomains).isEqualTo(
+            mapOf(
+                GitLab().id.toString() to setOf("git.example.com", "code.example.com"),
+                Gitea().id.toString() to setOf("tea.example.com")
+            )
+        )
+    }
 }
