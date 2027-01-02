@@ -11,6 +11,7 @@
 - Don't warn about an undetected platform when a repository has no remotes.
 - List every registered domain alongside its platform in the domain registry settings.
 - Reject a domain with a port in the settings, as it could never be detected.
+- Copy a platform's URL templates from a menu, so a custom platform's own aren't overwritten by accident.
 
 ## 5.0.2 - 2026-10-30
 

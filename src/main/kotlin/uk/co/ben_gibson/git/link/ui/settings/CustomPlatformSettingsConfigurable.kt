@@ -1,9 +1,10 @@
 package uk.co.ben_gibson.git.link.ui.settings
 
+import com.intellij.icons.AllIcons
 import com.intellij.openapi.components.service
 import com.intellij.openapi.options.BoundConfigurable
 import com.intellij.openapi.ui.DialogWrapper
-import com.intellij.ui.CollectionComboBoxModel
+import com.intellij.openapi.ui.popup.JBPopupFactory
 import com.intellij.ui.ToolbarDecorator
 import com.intellij.ui.components.JBTextField
 import com.intellij.ui.dsl.builder.Align
@@ -11,13 +12,14 @@ import com.intellij.ui.dsl.builder.AlignX
 import com.intellij.ui.dsl.builder.RightGap
 import com.intellij.ui.dsl.builder.bindText
 import com.intellij.ui.dsl.builder.panel
-import com.intellij.ui.dsl.builder.whenItemSelectedFromUi
 import com.intellij.ui.table.TableView
 import com.intellij.util.ui.ColumnInfo
 import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.ListTableModel
 import uk.co.ben_gibson.git.link.GitLinkBundle
+import javax.swing.JComponent
 import javax.swing.ListSelectionModel.SINGLE_SELECTION
+import javax.swing.SwingConstants
 import uk.co.ben_gibson.git.link.GitLinkBundle.message
 import uk.co.ben_gibson.git.link.extension.replaceAt
 import uk.co.ben_gibson.git.link.platform.Custom
@@ -153,11 +155,6 @@ private class CustomPlatformDialog(existing: CustomPlatform? = null) : DialogWra
         .filterNot { it is Custom }
         .sortedBy { it.name }
 
-    private val presetComboBoxModel = CollectionComboBoxModel(
-        presets,
-        if (existing == null) presets.firstOrNull { it is GitHub } else null
-    )
-
     private lateinit var fileAtBranchTemplateField: JBTextField
     private lateinit var fileAtCommitTemplateField: JBTextField
     private lateinit var commitTemplateField: JBTextField
@@ -169,14 +166,12 @@ private class CustomPlatformDialog(existing: CustomPlatform? = null) : DialogWra
         setOKButtonText(existing?.let { message("actions.update") } ?: message("actions.add"))
 
         // Fill the templates before the panel binds, so the fields open populated rather than empty. An
-        // existing platform keeps its own, while a new one is seeded from the preset selected below.
-        val templates = existing?.templates ?: presetComboBoxModel.selected?.templates
+        // existing platform keeps its own, while a new one starts with GitHub's as an example of the format.
+        val templates = existing?.templates ?: GitHub().templates
 
-        templates?.let {
-            fileAtBranchTemplate = it.fileAtBranch
-            fileAtCommitTemplate = it.fileAtCommit
-            commitTemplate = it.commit
-        }
+        fileAtBranchTemplate = templates.fileAtBranch
+        fileAtCommitTemplate = templates.fileAtCommit
+        commitTemplate = templates.commit
 
         init()
     }
@@ -202,11 +197,14 @@ private class CustomPlatformDialog(existing: CustomPlatform? = null) : DialogWra
                 .applyToComponent { emptyText.text = message("settings.custom-platform.dialog.field.domain.placeholder") }
             contextHelp(message("settings.custom-platform.dialog.field.domain.help"))
         }
-        row(message("settings.custom-platform.dialog.field.copy-templates.label")) {
-            comboBox(presetComboBoxModel, PlatformCellRenderer())
-                .whenItemSelectedFromUi(disposable) { applyPreset(it) }
+        row("") {
+            button(message("settings.custom-platform.dialog.copy-templates.label")) { showPresets(it.source as JComponent) }
+                .applyToComponent {
+                    icon = AllIcons.General.ArrowDown
+                    horizontalTextPosition = SwingConstants.LEADING
+                }
                 .gap(RightGap.SMALL)
-            contextHelp(message("settings.custom-platform.dialog.field.copy-templates.help"))
+            contextHelp(message("settings.custom-platform.dialog.copy-templates.help"))
         }
         row(message("settings.custom-platform.dialog.field.file-at-branch-template.label")) {
             textField()
@@ -244,6 +242,15 @@ private class CustomPlatformDialog(existing: CustomPlatform? = null) : DialogWra
         }.resizableRow()
     }.apply {
         preferredSize = JBUI.size(1000, 650)
+    }
+
+    private fun showPresets(button: JComponent) {
+        JBPopupFactory.getInstance()
+            .createPopupChooserBuilder(presets)
+            .setRenderer(PlatformCellRenderer())
+            .setItemChosenCallback { applyPreset(it) }
+            .createPopup()
+            .showUnderneathOf(button)
     }
 
     private fun applyPreset(preset: TemplatedPlatform) {
