@@ -21,6 +21,11 @@ fun ValidationInfoBuilder.domain(value: String): ValidationInfo? {
         return null
     }
 
+    // Ports are removed from a remote before its domain is matched, so a domain with one would never be detected.
+    if (value.contains(":\\d+$".toRegex())) {
+        return error(message("validation.domain-with-port"))
+    }
+
     return try {
         Host(value)
         null

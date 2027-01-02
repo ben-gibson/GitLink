@@ -10,6 +10,7 @@
 - Support Azure DevOps remotes on `vs-ssh.visualstudio.com`.
 - Don't warn about an undetected platform when a repository has no remotes.
 - List every registered domain alongside its platform in the domain registry settings.
+- Reject a domain with a port in the settings, as it could never be detected.
 
 ## 5.0.2 - 2026-10-30
 
